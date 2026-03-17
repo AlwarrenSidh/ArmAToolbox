@@ -857,25 +857,54 @@ def GetObjectsByConfig(configName):
     return objects
 
 def RunO2Script(context, fileName):
-    # Write a temporary O2script file for this
-    filePtr = tempfile.NamedTemporaryFile("w", delete=False)
-    tmpName = filePtr.name
-    filePtr.write("p3d = newLodObject;\n")
-    filePtr.write('_res = p3d loadP3D "%s";\n' % (fileName))
-    filePtr.write("_res = p3d setActive 4e13;")
-    filePtr.write('save p3d;\n')
-    filePtr.close()
+    # Linux Compatibility (path translation)
+    is_linux = (os.name != 'nt')
+    target_path = fileName
+    
+    if is_linux:
+        import subprocess
+        try:
+            # Convert Linux path to Windows path
+            target_path = subprocess.check_output(['winepath', '-w', fileName]).decode().strip()
+        except Exception as e:
+            print(f"ArmaToolbox Warning: Path conversion failed: {e}")
+
+    # Escape backslashes for the O2Script parser
+    escaped_path = target_path.replace("\\", "\\\\")
+
+    with tempfile.NamedTemporaryFile("w", delete=False) as filePtr:
+        tmpName = filePtr.name
+        filePtr.write("p3d = newLodObject;\n")
+        filePtr.write('_res = p3d loadP3D "%s";\n' % (escaped_path))
+        filePtr.write("_res = p3d setActive 4e13;")
+        filePtr.write('save p3d;\n')
 
     print(__package__)
     print(__name__)
-    #user_preferences = context.preferences
-    #addon_prefs = user_preferences.addons["ArmaToolbox"].preferences
     addon_prefs = bpy.context.preferences.addons[__package__].preferences
-    command = addon_prefs.o2ScriptProp
-    command = '"' + command + '" "' + tmpName + '"'
-    print("Running command ", command)
-    call(command, shell=True)
-    os.remove(tmpName)
+    command_path = addon_prefs.o2ScriptProp
+    
+    exec_tmpName = tmpName
+    if is_linux:
+        try:
+            # o2script.exe also needs the temp script path formatted for Windows
+            exec_tmpName = subprocess.check_output(['winepath', '-w', tmpName]).decode().strip()
+        except:
+            pass
+            
+    # Build the final command
+    command = f'"{command_path}" "{exec_tmpName}"'
+    print("Running command: ", command)
+    
+    # Execute
+    try:
+        call(command, shell=True)
+    except Exception as e:
+        print(f"ArmaToolbox: Execution Error: {e}")
+    finally:
+        # Delete the temp file
+        if os.path.exists(tmpName):
+            os.remove(tmpName)
 
 def NeedsResolution(lod):
     lodPresetsNeedingResolution = [
