@@ -29,7 +29,11 @@ class ATBX_UL_key_frame_list(bpy.types.UIList):
         startFrame = context.scene.frame_start
         endFrame = context.scene.frame_end
         frameIdx = prop.timeIndex - startFrame
-        timeIdx = frameIdx / (endFrame - startFrame)
+        # A single frame scene (frame_start == frame_end) is a valid setup and
+        # makes the span zero, which raised ZeroDivisionError on every redraw of
+        # this list.
+        frameSpan = endFrame - startFrame
+        timeIdx = frameIdx / frameSpan if frameSpan else 0.0
 
         layout.label(text = "%d (time: %f)" %  (prop.timeIndex, timeIdx))
     
@@ -102,7 +106,9 @@ class ATBX_UL_convert_list(bpy.types.Operator):
     def poll(cls, context):
         obj = context.active_object
         prp = obj.armaObjProps
-        return (prp.mass > 0)
+        # execute() splits the mass across the vertex groups, so without any
+        # group the division below it raised ZeroDivisionError.
+        return (prp.mass > 0) and len(obj.vertex_groups) > 0
     
     def execute(self, context):
         obj = context.active_object
