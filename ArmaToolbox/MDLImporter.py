@@ -26,7 +26,12 @@ def getLayerMask(layer):
 
 # Datatype reading
 def readULong(filePtr):
-    return struct.unpack("i", filePtr.read(4))[0]
+    # MDLExporter.writeULong packs these with "I", and every field read through
+    # here is a count, a size, a version or a flag word - all unsigned. Reading
+    # them back as signed turned any value at or above 2**31 into a negative
+    # number, which silently produced empty range() loops and backwards seeks
+    # instead of a clear failure.
+    return struct.unpack("I", filePtr.read(4))[0]
 
 def readSignature(filePtr):
     return filePtr.read(4)

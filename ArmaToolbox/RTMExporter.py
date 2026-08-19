@@ -158,7 +158,13 @@ def exportRTM(context, keyframeList, filepath="", staticPose=False, clipFrames=T
     else:
         # With a bone selected, calculate the real motion vector
         boneName = blendObject.armaObjProps.centerBone
-        vector = getMotionVector(context, boneName, keyframeList[0], keyframeList[-1])
+        # Clipping to the scene range above can leave keyframeList empty, and
+        # indexing it then aborted the export with an IndexError. No keyframe in
+        # range means no motion, which is what the staticPose branch writes.
+        if keyframeList:
+            vector = getMotionVector(context, boneName, keyframeList[0], keyframeList[-1])
+        else:
+            vector = [0.0, 0.0, 0.0]
         writeFloat(filePtr, vector[0])
         writeFloat(filePtr, vector[1])
         writeFloat(filePtr, vector[2])
